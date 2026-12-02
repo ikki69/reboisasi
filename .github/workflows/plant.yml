@@ -44,5 +44,5 @@ jobs:
 
       - name: Dorong ke GitHub
         run: |
-          git pull --rebase --autostash --quiet
-          git push
+          git pull --rebase --autostash origin main || git rebase --abort || true
+          git push origin HEAD:main
