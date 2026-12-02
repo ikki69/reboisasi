@@ -9,6 +9,7 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 
 $script:RootDir    = Split-Path -Parent $PSScriptRoot
 $script:ForestFile = Join-Path (Join-Path $script:RootDir 'data') 'forest.jsonl'
+$script:GrowthFile = Join-Path (Join-Path $script:RootDir 'data') 'pertumbuhan.jsonl'
 $script:SpeciesFile = Join-Path (Join-Path $script:RootDir 'data') 'species.tsv'
 $script:StatsFile  = Join-Path (Join-Path $script:RootDir 'assets') 'stats.svg'
 $script:ReadmeFile = Join-Path $script:RootDir 'README.md'
@@ -21,6 +22,7 @@ $script:Bulan = @(
 
 function Get-RootDir { return $script:RootDir }
 function Get-ForestPath { return $script:ForestFile }
+function Get-GrowthPath { return $script:GrowthFile }
 function Get-StatsPath { return $script:StatsFile }
 function Get-ReadmePath { return $script:ReadmeFile }
 
@@ -123,6 +125,13 @@ function Add-ForestLine {
   $dir = Split-Path -Parent $script:ForestFile
   if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
   [System.IO.File]::AppendAllText($script:ForestFile, $Line + "`n", (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Add-GrowthLine {
+  param([Parameter(Mandatory)][string]$Line)
+  $dir = Split-Path -Parent $script:GrowthFile
+  if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+  [System.IO.File]::AppendAllText($script:GrowthFile, $Line + "`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
 # --- util tulis ------------------------------------------------------------

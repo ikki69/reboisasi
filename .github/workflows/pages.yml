@@ -29,6 +29,7 @@ jobs:
           mkdir -p _site/data _site/assets
           cp index.html styles.css main.js _site/
           cp data/forest.jsonl data/species.tsv _site/data/
+          cp data/pertumbuhan.jsonl _site/data/ 2>/dev/null || true
           cp assets/favicon.svg assets/stats.svg _site/assets/
           touch _site/.nojekyll
 
