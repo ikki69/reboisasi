@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ambil repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Penting: commit harus memakai email yang terhubung ke akun GitHub-mu,
       # bukan identitas github-actions[bot], agar masuk ke contribution graph.
