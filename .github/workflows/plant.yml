@@ -43,7 +43,8 @@ jobs:
         shell: pwsh
         run: |
           $perDay = 20
-          if ("${{ inputs.per_day }}" -ne "") { $perDay = [int]"${{ inputs.per_day }}" }
+          $rawPerDay = "${{ inputs.per_day }}"
+          if ($rawPerDay -match '^\d+$') { $perDay = [int]$rawPerDay }
           $params = @{ CatchUp = $true; Commit = $true; PerDay = $perDay }
           if ("${{ inputs.from }}" -ne "") { $params.From = "${{ inputs.from }}" }
           ./scripts/plant.ps1 @params

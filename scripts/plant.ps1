@@ -182,8 +182,8 @@ foreach ($hari in $targets) {
     $maksTahap = $PerDay - 1
     if ($Commit -and $maksTahap -gt $sudah) {
       $rec = $petaHari[$hari]
-      $nomorHari = if ($rec.day) { [int]$rec.day } else { 0 }
-      $tinggiRec = if ($rec.h) { [double]$rec.h } else { 1.0 }
+      $nomorHari = if ($rec.PSObject.Properties['day']) { [int]$rec.day } else { 0 }
+      $tinggiRec = if ($rec.PSObject.Properties['h']) { [double]$rec.h } else { 1.0 }
 
       for ($t = $sudah + 2; $t -le $PerDay; $t++) {
         Add-TahapPertumbuhan -Hari $hari -NomorHari $nomorHari -Tahap $t -Dari $PerDay -Tinggi $tinggiRec
