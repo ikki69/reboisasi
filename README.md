@@ -59,6 +59,25 @@ Di Windows tanpa PowerShell 7:
 powershell -ExecutionPolicy Bypass -File scripts\plant.ps1
 ```
 
+### Beberapa commit per hari
+
+`-PerDay N` memecah satu hari menjadi **N commit**. Commit pertama menanam pohonnya; commit ke-2 sampai ke-N mencatat tahap pertumbuhan pohon itu — satu baris baru di `data/pertumbuhan.jsonl` per commit, jadi tidak ada commit kosong.
+
+```pwsh
+pwsh scripts/plant.ps1 -PerDay 20 -Commit                     # 20 commit untuk hari ini
+pwsh scripts/plant.ps1 -CatchUp -PerDay 20 -Commit -Push      # 20 commit untuk setiap hari yang terlewat
+```
+
+Karena GitHub menghitung setiap commit di branch default, 20 commit sehari membuat kotak hari itu berada di tingkat paling hijau. Workflow harian sudah memakai `-PerDay 20`.
+
+Kalau sebuah hari sudah pernah ditanam dengan commit lebih sedikit, menjalankannya lagi dengan `-PerDay` yang lebih besar akan **melengkapi** tahap yang kurang, bukan menanam pohon kedua:
+
+```pwsh
+pwsh scripts/plant.ps1 -Date 2026-12-02 -PerDay 20 -Commit
+```
+
+Semua commit satu hari memakai tanggal hari itu (`09:17 WIB`), dengan detik yang maju per tahap agar urutannya rapi di `git log`.
+
 Memperbarui kartu statistik saja:
 
 ```pwsh
@@ -80,6 +99,7 @@ Catatan itu muncul saat pohon diklik. Hutan tetap tumbuh tanpa catatan, tapi cat
 | Berkas | Isi |
 | --- | --- |
 | `data/forest.jsonl` | Daftar pohon, satu baris per hari. Sumber kebenaran. |
+| `data/pertumbuhan.jsonl` | Tahap pertumbuhan tiap pohon, satu baris per commit tambahan. |
 | `data/species.tsv` | Katalog spesies: nama, latin, hue, lebar tajuk, bentuk. |
 | `scripts/plant.ps1` | Menanam pohon dan (opsional) commit. |
 | `scripts/stats.ps1` | Merender `assets/stats.svg`. |
@@ -107,6 +127,8 @@ Commit dari workflow ditulis atas namamu, bukan `github-actions[bot]`, supaya ma
 
 ## Catatan jujur
 
-Pohon-pohon ini tercatat sebagai commit pada tanggal pohonnya, tetapi isinya bukan pekerjaan kode — isinya penanda hari. Kalau ingin graph ini mencerminkan kerja nyata, isi catatan tiap pohon dengan apa yang benar-benar kamu kerjakan hari itu. Hutan yang jujur lebih menarik daripada hutan yang padat.
+Pohon-pohon ini tercatat sebagai commit pada tanggal pohonnya, tetapi isinya bukan pekerjaan kode — isinya penanda hari. `-PerDay 20` hanya memecah satu penanda hari menjadi dua puluh commit; ia tidak menambah pekerjaan yang nyata. Kalau ingin graph ini mencerminkan kerja sungguhan, isi catatan tiap pohon dengan apa yang benar-benar kamu kerjakan hari itu. Hutan yang jujur lebih menarik daripada hutan yang padat.
+
+Menambal ratusan hari ke belakang sekaligus akan membuat graph terlihat padat secara sintetis. Itu tidak bisa dibatalkan dengan mudah: satu-satunya cara menghapusnya adalah menulis ulang riwayat dan force-push.
 
 Lisensi [MIT](LICENSE) · 2026 · [ikki69](https://github.com/ikki69)
