@@ -1,0 +1,45 @@
+name: Hutan
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: hutan
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Ambil repo
+        uses: actions/checkout@v4
+
+      - name: Susun situs
+        run: |
+          mkdir -p _site/data _site/assets
+          cp index.html styles.css main.js _site/
+          cp data/forest.jsonl data/species.tsv _site/data/
+          cp assets/favicon.svg assets/stats.svg _site/assets/
+          touch _site/.nojekyll
+
+      - name: Siapkan Pages
+        uses: actions/configure-pages@v5
+
+      - name: Unggah
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Pasang
+        id: deploy
+        uses: actions/deploy-pages@v4

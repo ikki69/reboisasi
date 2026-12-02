@@ -1,0 +1,48 @@
+name: Tanam
+
+on:
+  schedule:
+    # 02:17 UTC = 09:17 WIB, sehari sekali.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Mulai dari tanggal (YYYY-MM-DD). Kosongkan untuk melanjutkan dari pohon terakhir."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tanam
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Jakarta
+
+jobs:
+  tanam:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil repo
+        uses: actions/checkout@v4
+
+      # Penting: commit harus memakai email yang terhubung ke akun GitHub-mu,
+      # bukan identitas github-actions[bot], agar masuk ke contribution graph.
+      - name: Identitas penulis commit
+        run: |
+          git config user.name "Rifqi"
+          git config user.email "143815475+ikki69@users.noreply.github.com"
+
+      - name: Tanam pohon yang belum ada
+        shell: pwsh
+        run: |
+          $params = @{ CatchUp = $true; Commit = $true }
+          if ("${{ inputs.from }}" -ne "") { $params.From = "${{ inputs.from }}" }
+          ./scripts/plant.ps1 @params
+
+      - name: Dorong ke GitHub
+        run: |
+          git pull --rebase --autostash --quiet
+          git push
