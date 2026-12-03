@@ -4,6 +4,9 @@ on:
   schedule:
     # 02:17 UTC = 09:17 WIB, sehari sekali.
     - cron: "17 2 * * *"
+    # Cadangan 14:17 UTC = 21:17 WIB, kalau jadwal pagi terlewat.
+    # Tanam bersifat idempoten: kalau pohon hari ini sudah ada, run ini no-op.
+    - cron: "17 14 * * *"
   workflow_dispatch:
     inputs:
       from:
