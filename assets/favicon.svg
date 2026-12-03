@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0B1210"/>
-  <path d="M32 53v-13" stroke="#C9A87C" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M32 10 44 27H37l7 10H20l7-10h-7z" fill="#6FA87D"/>
-  <circle cx="32" cy="40" r="2" fill="#C9A87C" opacity=".55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Reboisasi">
+  <rect width="64" height="64" fill="#050A06"/>
+  <rect x="1" y="1" width="62" height="62" fill="none" stroke="#2F4A36"/>
+  <text x="50" y="14" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" fill="#D8B25A">+</text>
+  <text x="32" y="20" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" fill="#4F7A55">.^.</text>
+  <text x="32" y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#8BE28B">/*#*\</text>
+  <text x="32" y="48" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#8BE28B">/###\</text>
+  <text x="32" y="61" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#6AAE74"> | </text>
 </svg>

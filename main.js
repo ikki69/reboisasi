@@ -1,15 +1,16 @@
-/* Reboisasi — hutan digital.
-   Semua pohon dirender prosedural dari seed-nya sendiri, jadi bentuknya
-   tidak pernah berubah antar kunjungan. Tanpa dependency, tanpa build. */
+/* Reboisasi — hutan digital ASCII.
+   Setiap pohon dirender dari seed-nya sendiri sebagai kisi karakter,
+   jadi bentuknya tidak pernah berubah antar kunjungan. Tanpa dependency,
+   tanpa build. */
 (function () {
   'use strict';
 
-  // ---------------------------------------------------------------- utilitas
-
   var TAU = Math.PI * 2;
-  var DARK = [7, 12, 10];
   var ZMIN = 0.24;
   var ZMAX = 2.6;
+  var BG = '#050A06';
+  var AMBER = '#D8B25A';
+  var FONT = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -23,6 +24,12 @@
     return h >>> 0;
   }
 
+  function hash2(x, y) {
+    var h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
   function mulberry32(a) {
     return function () {
       a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -30,19 +37,6 @@
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-  }
-
-  function hexRgb(s) {
-    var n = parseInt(s.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-
-  function mix(a, b, t) {
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  }
-
-  function rgba(c, a) {
-    return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a === undefined ? 1 : a) + ')';
   }
 
   function hsl2rgb(h, s, l) {
@@ -61,170 +55,66 @@
     return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
   }
 
-  function parseDay(s) {
-    var p = s.split('-');
-    return new Date(+p[0], +p[1] - 1, +p[2]);
+  function rgb(c, a) {
+    return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a === undefined ? 1 : a) + ')';
   }
 
-  function dayKey(d) {
-    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  function hsl(h, s, l, a) {
+    return rgb(hsl2rgb(h, s, l), a);
   }
 
-  var fmtTanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-
-  // ------------------------------------------------------------------ langit
-
-  var SKY = [
-    [0.0, '#05090A', '#0A1411', '#101D18'],
-    [4.6, '#070E12', '#101A22', '#2A2B33'],
-    [6.0, '#20303C', '#5E5A55', '#B58968'],
-    [7.2, '#547076', '#9BA69C', '#D8D0BC'],
-    [9.0, '#5E8380', '#9FB6A4', '#D5DCC8'],
-    [12.0, '#5C8A87', '#A6BCA7', '#DDE4D2'],
-    [15.5, '#6E8F8A', '#B3BFA8', '#E4DBC2'],
-    [17.6, '#47516A', '#99745E', '#E5A87B'],
-    [18.8, '#222A3C', '#4B3A3B', '#6C4A3C'],
-    [20.0, '#0C1218', '#141E1E', '#1B2A24'],
-    [22.0, '#05090A', '#0A1411', '#101D18'],
-    [24.0, '#05090A', '#0A1411', '#101D18']
-  ].map(function (k) { return [k[0], hexRgb(k[1]), hexRgb(k[2]), hexRgb(k[3])]; });
-
-  function skyAt(hour) {
-    for (var i = 0; i < SKY.length - 1; i++) {
-      var a = SKY[i], b = SKY[i + 1];
-      if (hour >= a[0] && hour <= b[0]) {
-        var t = (hour - a[0]) / (b[0] - a[0] || 1);
-        return {
-          top: mix(a[1], b[1], t),
-          mid: mix(a[2], b[2], t),
-          low: mix(a[3], b[3], t)
-        };
-      }
-    }
-    return { top: SKY[0][1], mid: SKY[0][2], low: SKY[0][3] };
-  }
-
-  function dayFactor(hour) {
-    var raw = Math.sin(((hour - 6) / 12) * Math.PI);
-    return clamp((raw + 0.22) / 1.05, 0, 1);
-  }
-
-  // ------------------------------------------------------------------- state
+  // ------------------------------------------------------------------ state
 
   var S = {
     trees: [], newest: null,
     w: 0, h: 0, dpr: 1, horizon: 0, ground: 0, sBase: 1, worldW: 1600,
     view: { x: 0, zoom: 1 },
-    t: 0, last: 0, hover: null, selected: null,
-    hit: [], stars: [], clouds: [], ridges: [], band: [],
-    dijelajahi: false
+    t: 0, last: 0, lastDraw: 0,
+    hover: null, selected: null,
+    hit: [], stars: [], fireflies: [],
+    fontSize: 12, cellW: 7.2, cellH: 16,
+    cols: 0, rows: 0, ch: [], co: []
   };
 
-  var skyCache = { at: -1, hour: 0, light: 0, top: [0, 0, 0], mid: [0, 0, 0], low: [0, 0, 0] };
+  var canvas = document.getElementById('hutan');
+  var ctx = canvas.getContext('2d');
+
+  // Pratinjau waktu: ?jam=6.5 memaksa siklus langit pada jam tertentu.
+  var JAM_OVERRIDE = (function () {
+    var m = /[?&]jam=([0-9]+(?:\.[0-9]+)?)/.exec(window.location.search);
+    if (!m) return null;
+    var v = parseFloat(m[1]);
+    return v >= 0 && v <= 24 ? v : null;
+  })();
+
+  var REDUCE = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------- kisi
+
+  function resetGrid() {
+    S.ch.fill(' ');
+    S.co.fill(null);
+  }
+
+  function put(c, r, ch, color) {
+    if (c < 0 || r < 0 || c >= S.cols || r >= S.rows) return;
+    var i = r * S.cols + c;
+    S.ch[i] = ch;
+    S.co[i] = color;
+  }
+
+  // ------------------------------------------------------------------- waktu
 
   function currentSky() {
     var now = new Date();
     var hour = now.getHours() + now.getMinutes() / 60;
-    var bucket = Math.floor(hour * 20);
-    if (bucket !== skyCache.at) {
-      var sk = skyAt(hour);
-      skyCache.at = bucket;
-      skyCache.hour = hour;
-      skyCache.light = dayFactor(hour);
-      skyCache.top = sk.top;
-      skyCache.mid = sk.mid;
-      skyCache.low = sk.low;
-    }
-    return skyCache;
+    if (JAM_OVERRIDE !== null) hour = JAM_OVERRIDE;
+    var raw = Math.sin(((hour - 6) / 12) * Math.PI);
+    var light = clamp((raw + 0.22) / 1.05, 0, 1);
+    return { hour: hour, light: light, night: light < 0.35 };
   }
 
-  // -------------------------------------------------------------- bentuk pohon
-
-  function blobPts(cx, cy, rx, ry, rnd) {
-    var n = 16;
-    var ph1 = rnd() * TAU;
-    var ph2 = rnd() * TAU;
-    var k1 = 0.13 + rnd() * 0.08;
-    var k2 = 0.05 + rnd() * 0.05;
-    var pts = [];
-    for (var i = 0; i < n; i++) {
-      var a = (i / n) * TAU;
-      var m = 1 + k1 * Math.sin(3 * a + ph1) + k2 * Math.sin(5 * a + ph2);
-      pts.push({ x: cx + Math.cos(a) * rx * m, y: cy + Math.sin(a) * ry * m });
-    }
-    return pts;
-  }
-
-  function makeCrown(form, spread, rnd) {
-    var blobs = [];
-    var sp = 0.74 + spread * 0.26;
-    function add(cx, cy, rx, ry) {
-      blobs.push(blobPts(cx, cy, rx, ry, rnd));
-    }
-
-    if (form === 'conical') {
-      add(0, 0.06, 0.27 * sp, 0.110);
-      add(0, -0.08, 0.22 * sp, 0.105);
-      add(0.01, -0.21, 0.16 * sp, 0.095);
-      add(0, -0.32, 0.085 * sp, 0.075);
-    } else if (form === 'columnar') {
-      add(0, 0.10, 0.150 * sp, 0.140);
-      add(0.01, -0.06, 0.140 * sp, 0.140);
-      add(-0.01, -0.21, 0.110 * sp, 0.125);
-    } else if (form === 'umbrella') {
-      add(0, -0.05, 0.42 * sp, 0.135);
-      add(-0.20 * sp, 0.08, 0.20 * sp, 0.115);
-      add(0.21 * sp, 0.07, 0.19 * sp, 0.110);
-      add(0, -0.17, 0.21 * sp, 0.095);
-    } else {
-      add(0, -0.02, 0.290 * sp, 0.250);
-      add(-0.15 * sp, 0.11, 0.170 * sp, 0.150);
-      add(0.16 * sp, 0.09, 0.160 * sp, 0.145);
-      add(0.02 * sp, -0.17, 0.165 * sp, 0.130);
-    }
-    return blobs;
-  }
-
-  function buildTrees(rows, map) {
-    var list = [];
-    var fallback = { nama: '', latin: '', hue: 132, spread: 1, form: 'round' };
-
-    rows.forEach(function (r, i) {
-      var sp = map.get(r.species) || fallback;
-      var rnd = mulberry32(hash32((r.seed || r.date) + '|' + r.date));
-      var depth = 0.14 + Math.pow(rnd(), 1.15) * 0.86;
-
-      list.push({
-        raw: r,
-        day: r.day || i + 1,
-        date: r.date,
-        x: typeof r.x === 'number' ? r.x : rnd(),
-        h: typeof r.h === 'number' ? r.h : 1,
-        hue: r.hue || 0,
-        sp: sp,
-        depth: depth,
-        lean: (rnd() - 0.5) * 0.9,
-        phase: rnd() * TAU,
-        crown: makeCrown(sp.form, sp.spread, rnd),
-        notes: r.notes || ''
-      });
-    });
-
-    var newest = null;
-    for (var i = 0; i < list.length; i++) {
-      if (!newest || list[i].date > newest.date) newest = list[i];
-    }
-    S.newest = newest;
-
-    list.sort(function (a, b) { return a.depth - b.depth; });
-    return list;
-  }
-
-  // ------------------------------------------------------------------- kanvas
-
-  var canvas = document.getElementById('hutan');
-  var ctx = canvas.getContext('2d');
+  // ------------------------------------------------------------------ kanvas
 
   function resize() {
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -238,22 +128,28 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     S.w = w; S.h = h; S.dpr = dpr;
-    S.horizon = h * 0.55;
+    S.horizon = h * 0.56;
     S.ground = h * 0.995;
     S.sBase = clamp(h / 900, 0.66, 1.3);
 
-    S.worldW = clamp(700 + S.trees.length * 16, 1100, 6000);
-    clampView();
+    S.fontSize = clamp(w / 120, 9, 13);
+    S.cellW = S.fontSize * 0.6;
+    S.cellH = Math.round(S.fontSize * 1.34);
+    S.cols = Math.max(1, Math.ceil(w / S.cellW));
+    S.rows = Math.max(1, Math.ceil(h / S.cellH));
+    S.ch = new Array(S.cols * S.rows).fill(' ');
+    S.co = new Array(S.cols * S.rows).fill(null);
+
+    S.worldW = clamp(700 + S.trees.length * 80, 1100, 14000);
     buildBackdrop();
+    clampView();
   }
 
   function clampView() {
     var vw = S.w / S.view.zoom;
     var minX = 0;
 
-    // Pohon terbaru tidak boleh tersembunyi di balik judul di kiri. Saat
-    // hutan masih kecil, izinkan kamera bergeser sedikit ke kiri supaya
-    // pohon hari ini duduk di sisi kanan teks.
+    // Pohon terbaru tidak boleh tersembunyi di balik judul di kiri.
     if (S.newest) {
       var fokus = S.w * 0.54 / S.view.zoom;
       minX = Math.min(0, treeWorldX(S.newest) - fokus);
@@ -268,400 +164,449 @@
   }
 
   function buildBackdrop() {
-    var i, W = S.w, hz = S.horizon;
-
     S.stars = [];
-    var n = Math.round(clamp(W / 13, 46, 120));
-    for (i = 0; i < n; i++) {
-      var rs = mulberry32(1000 + i * 37);
+    var n = Math.round(clamp(S.cols / 2.2, 36, 130));
+    for (var i = 0; i < n; i++) {
+      var r = mulberry32(1000 + i * 37);
       S.stars.push({
-        x: rs() * W,
-        y: rs() * hz * 0.9,
-        r: 0.4 + rs() * 1.1,
-        a: 0.16 + rs() * 0.5,
-        ph: rs() * TAU
+        c: Math.floor(r() * S.cols),
+        r: Math.floor(r() * Math.max(1, Math.floor(S.rows * 0.5))),
+        ph: r() * TAU,
+        a: 0.25 + r() * 0.7
       });
     }
 
-    S.clouds = [];
-    for (i = 0; i < 5; i++) {
-      var rc = mulberry32(700 + i * 91);
-      S.clouds.push({
-        x: rc() * W,
-        y: hz * (0.16 + rc() * 0.46),
-        w: W * (0.24 + rc() * 0.32),
-        h: 16 + rc() * 30,
-        a: 0.035 + rc() * 0.05
+    S.fireflies = [];
+    var m = Math.round(clamp(S.cols / 3.6, 14, 46));
+    for (var j = 0; j < m; j++) {
+      var f = mulberry32(5000 + j * 53);
+      S.fireflies.push({
+        c: Math.floor(f() * S.cols),
+        r: Math.floor(S.rows * 0.56 + f() * S.rows * 0.40),
+        ph: f() * TAU,
+        sp: 0.45 + f() * 1.1
       });
     }
+  }
 
-    S.ridges = [];
-    [
-      { base: hz + 2, amp: 36, seed: 2.1, k: 0.0042 },
-      { base: hz + 16, amp: 27, seed: 5.7, k: 0.0071 },
-      { base: hz + 32, amp: 21, seed: 9.3, k: 0.0105 }
-    ].forEach(function (L) {
-      var pts = [];
-      for (var x = -60; x <= W + 60; x += 20) {
-        var y = L.base - L.amp * (0.42 + 0.58 * Math.sin(x * L.k + L.seed) * Math.cos(x * L.k * 2.3 + L.seed * 1.7));
-        pts.push([x, y]);
+  // -------------------------------------------------------------- bentuk pohon
+
+  var LEAF_CHARS = ['*', '*', '*', 'o', 'o', '+', '+', '.', '#', '@'];
+  var EDGE_L = ['/', '(', '{'];
+  var EDGE_R = ['\\', ')', '}'];
+
+  function makeCanopySprite(t) {
+    var rnd = mulberry32(hash32((t.raw.seed || t.date) + '|pohon|' + t.sp.form + '|' + t.sp.slug));
+    var H = 21;
+    var form = t.sp.form;
+    var trunk = form === 'umbrella' ? 7 : 6;
+    var canopy = H - trunk;
+    var baseMax = form === 'columnar' ? 7 : (form === 'umbrella' ? 15 : 13);
+    var maxW = clamp(Math.round(baseMax * (0.78 + (t.sp.spread || 1) * 0.26)), 5, 17);
+    var w = maxW + 2;
+    var grid = [];
+    var r, c, x, y;
+
+    for (r = 0; r < H; r++) grid.push(new Array(w).fill(null));
+
+    var center = Math.floor(w / 2);
+
+    for (y = 0; y < canopy; y++) {
+      var u = canopy === 1 ? 0.5 : y / (canopy - 1);
+      var half;
+
+      if (form === 'conical') {
+        half = (maxW / 2) * Math.pow(0.16 + 0.84 * u, 0.9);
+      } else if (form === 'umbrella') {
+        half = (maxW / 2) * (0.58 + 0.52 * Math.sin(Math.PI * Math.min(1, 0.18 + u * 0.82))) * (1 - 0.26 * u);
+      } else if (form === 'columnar') {
+        half = (maxW / 2) * (0.55 + 0.35 * Math.sin(Math.PI * u));
+      } else {
+        half = (maxW / 2) * Math.pow(Math.sin(Math.PI * (0.08 + 0.84 * u)), 0.75);
       }
-      S.ridges.push({ pts: pts, base: L.base });
-    });
 
-    S.band = [];
-    var nb = Math.round(clamp(W / 6, 120, 340));
-    for (i = 0; i < nb; i++) {
-      var rb = mulberry32(4400 + i * 53);
-      S.band.push({
-        x: rb() * (W + 40) - 20,
-        w: 2 + rb() * 3.5,
-        h: 2.5 + Math.pow(rb(), 2.2) * 9
-      });
+      half = Math.max(1, Math.round(half));
+      var shift = Math.round(Math.sin(u * Math.PI * 1.15 + t.phase) * 0.7);
+      var mid = center + shift;
+      var left = mid - half;
+      var right = mid + half;
+
+      var edgeL = (form === 'round' || form === 'umbrella') && rnd() < 0.32
+        ? EDGE_L[Math.floor(rnd() * EDGE_L.length)] : '/';
+      var edgeR = (form === 'round' || form === 'umbrella') && rnd() < 0.32
+        ? EDGE_R[Math.floor(rnd() * EDGE_R.length)] : '\\';
+
+      if (left >= 0 && left < w) grid[y][left] = { ch: edgeL, kind: 'edge' };
+      if (right >= 0 && right < w) grid[y][right] = { ch: edgeR, kind: 'edge' };
+
+      for (x = left + 1; x < right; x++) {
+        if (x < 0 || x >= w) continue;
+        if (rnd() < 0.80) {
+          grid[y][x] = { ch: LEAF_CHARS[Math.floor(rnd() * LEAF_CHARS.length)], kind: 'leaf' };
+        }
+      }
+
+      if (y > 2 && y < canopy - 1 && rnd() < 0.16) {
+        var dir = rnd() < 0.5 ? -1 : 1;
+        var ex = dir < 0 ? left - 1 : right + 1;
+        if (ex >= 0 && ex < w) grid[y][ex] = { ch: dir < 0 ? '\\' : '/', kind: 'edge' };
+      }
     }
+
+    for (y = canopy; y < H; y++) {
+      var thick = y >= H - 2 ? 2 : 1;
+      for (var k = 0; k < thick; k++) {
+        var tx = center + k - (thick - 1) / 2;
+        tx = Math.floor(tx);
+        if (tx >= 0 && tx < w) grid[y][tx] = { ch: '|', kind: 'trunk' };
+      }
+    }
+
+    if (canopy > 4) {
+      grid[canopy - 2][Math.max(0, center - 1)] = { ch: '/', kind: 'trunk' };
+      grid[canopy - 3][Math.min(w - 1, center + 1)] = { ch: '\\', kind: 'trunk' };
+    }
+
+    var base = H - 1;
+    grid[base][center] = { ch: '|', kind: 'trunk' };
+    if (center - 1 >= 0) grid[base][center - 1] = { ch: '_', kind: 'trunk' };
+    if (center + 1 < w) grid[base][center + 1] = { ch: '_', kind: 'trunk' };
+
+    // Rapikan baris/kolom kosong supaya sprite pas dengan kotaknya.
+    var minR = H, maxR = -1, minC = w, maxC = -1;
+    for (r = 0; r < H; r++) {
+      for (c = 0; c < w; c++) {
+        if (!grid[r][c]) continue;
+        if (r < minR) minR = r;
+        if (r > maxR) maxR = r;
+        if (c < minC) minC = c;
+        if (c > maxC) maxC = c;
+      }
+    }
+
+    if (maxR < 0) return { rows: [[{ ch: '|', kind: 'trunk' }]], w: 1, h: 1 };
+
+    var out = [];
+    for (r = minR; r <= maxR; r++) {
+      var row = [];
+      for (c = minC; c <= maxC; c++) row.push(grid[r][c]);
+      out.push(row);
+    }
+
+    return { rows: out, w: maxC - minC + 1, h: maxR - minR + 1 };
+  }
+
+  function spriteFor(t, targetRows) {
+    var bucket = clamp(Math.round(targetRows), 4, 30);
+    if (t.spriteCache[bucket]) return t.spriteCache[bucket];
+
+    var src = t.sprite;
+    // Sel monospace tinggi, jadi lebar sprite dikerek agar tajuk tidak
+    // terbaca seperti tiang ramping.
+    var outW = Math.max(3, Math.round(bucket * (src.w / src.h) * 1.7));
+    // Lebar ganjil menjamin kolom tengah (trunk) tetap tersampling.
+    if (outW % 2 === 0) outW += 1;
+    var out = [];
+
+    for (var r = 0; r < bucket; r++) {
+      var sr = bucket === 1 ? 0 : Math.round(r * (src.h - 1) / (bucket - 1));
+      var row = new Array(outW).fill(null);
+      for (var c = 0; c < outW; c++) {
+        var sc = outW === 1 ? 0 : Math.round(c * (src.w - 1) / (outW - 1));
+        row[c] = src.rows[sr][sc];
+      }
+      out.push(row);
+    }
+
+    t.spriteCache[bucket] = { rows: out, w: outW, h: bucket };
+    return t.spriteCache[bucket];
+  }
+
+  function treeColors(t, light) {
+    var hue = t.sp.hue + t.hue;
+    var l = clamp(0.30 + 0.30 * light - (1 - t.depth) * 0.07, 0.18, 0.70);
+    if (t === S.newest) l = clamp(l + 0.15, 0.32, 0.80);
+
+    return {
+      leaf: hsl(hue, 0.40, l),
+      edge: hsl(hue + 9, 0.48, clamp(l + 0.11, 0, 0.88)),
+      trunk: hsl(hue - 14, 0.22, clamp(l * 0.70 + 0.03, 0.18, 0.46))
+    };
   }
 
   // ------------------------------------------------------------------ gambar
 
-  function drawOrb(light) {
-    var hour = skyCache.hour;
-    var p = (hour - 6) / 12;
-    var isSun = p >= -0.08 && p <= 1.08;
-    if (!isSun) {
-      p = ((hour - 18 + 24) % 24) / 12;
-      if (p > 1) return;
-    }
+  function drawBackground(sky) {
+    var horizonRow = Math.round(S.horizon / S.cellH);
+    var light = sky.light;
+    var c, r;
 
-    var x = S.w * (0.10 + 0.80 * p);
-    var arc = Math.sin(clamp(p, 0, 1) * Math.PI);
-    var y = S.horizon - arc * S.h * 0.60;
-    var r = isSun ? S.h * 0.026 : S.h * 0.019;
-    var warm = isSun ? [255, 226, 176] : [214, 224, 232];
-    var alpha = isSun ? 0.15 + 0.45 * light : 0.28;
+    var skyColor = 'rgba(139,226,139,' + (0.07 + 0.15 * light).toFixed(3) + ')';
+    var groundColor = 'rgba(79,122,85,' + (0.15 + 0.10 * light).toFixed(3) + ')';
 
-    var glow = ctx.createRadialGradient(x, y, 0, x, y, Math.max(80, S.h * 0.30));
-    glow.addColorStop(0, rgba(warm, alpha * 0.6));
-    glow.addColorStop(0.45, rgba(warm, alpha * 0.14));
-    glow.addColorStop(1, rgba(warm, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - S.h * 0.32, y - S.h * 0.32, S.h * 0.64, S.h * 0.64);
-
-    ctx.fillStyle = rgba(warm, isSun ? 0.72 + 0.25 * light : 0.4);
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.fill();
-
-    if (isSun) {
-      var core = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
-      core.addColorStop(0, rgba([255, 250, 232], 0.5 * (0.4 + light)));
-      core.addColorStop(1, rgba([255, 250, 232], 0));
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.arc(x, y, r * 2.6, 0, TAU);
-      ctx.fill();
-    }
-  }
-
-  function blobPath(blob, cx, cy, H, s, dx, dy) {
-    var n = blob.length;
-    function pt(i) {
-      var q = blob[((i % n) + n) % n];
-      return [cx + q.x * H * s + dx, cy + q.y * H * s + dy];
-    }
-    var a = pt(0), b = pt(1);
-    ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-    for (var i = 1; i <= n; i++) {
-      var cur = pt(i), next = pt(i + 1);
-      ctx.quadraticCurveTo(cur[0], cur[1], (cur[0] + next[0]) / 2, (cur[1] + next[1]) / 2);
-    }
-    ctx.closePath();
-  }
-
-  function clusterPath(blobs, cx, cy, H, s, dx, dy) {
-    ctx.beginPath();
-    for (var i = 0; i < blobs.length; i++) blobPath(blobs[i], cx, cy, H, s, dx, dy);
-  }
-
-  function drawTree(t, sx, sy, H, light, skyLow) {
-    var fog = (1 - t.depth) * 0.62;
-    var hue = t.sp.hue + t.hue;
-    var baseL = 0.068 + 0.19 * light + 0.028 * t.depth;
-    if (t === S.newest) baseL += 0.06;
-
-    var cBase = mix(hsl2rgb(hue, 0.38, baseL * 0.82), skyLow, fog);
-    var cMid = mix(hsl2rgb(hue + 6, 0.41, baseL * 1.08), skyLow, fog * 0.94);
-    var cHi = mix(hsl2rgb(hue + 12, 0.26, Math.min(0.62, baseL * 1.55 + 0.09 * (1 - light))), skyLow, fog * 0.75);
-    var bark = mix(hsl2rgb(hue - 14, 0.22, Math.max(0.024, baseL * 0.55)), skyLow, fog * 0.9);
-
-    var ox = t.lean * H * 0.13;
-    var wb = Math.max(1.4, H * 0.095);
-    var wt = Math.max(0.7, H * 0.028);
-    var topY = sy - H * 0.74;
-
-    if (t.depth > 0.42 && light > 0.14) {
-      var sa = 0.055 + 0.05 * t.depth;
-      ctx.fillStyle = 'rgba(0,0,0,' + sa.toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + 1, wb * 2.8, wb * 0.85, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,' + (sa * 1.3).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + 1, wb * 1.5, wb * 0.45, 0, 0, TAU);
-      ctx.fill();
-    }
-
-    // batang
-    ctx.fillStyle = rgba(bark);
-    ctx.beginPath();
-    ctx.moveTo(sx - wb * 0.5, sy);
-    ctx.quadraticCurveTo(sx + ox * 0.35, sy - H * 0.34, sx + ox - wt * 0.5, topY);
-    ctx.lineTo(sx + ox + wt * 0.5, topY);
-    ctx.quadraticCurveTo(sx + ox * 0.35, sy - H * 0.34, sx + wb * 0.5, sy);
-    ctx.closePath();
-    ctx.fill();
-
-    // cabang
-    if (H > 68) {
-      ctx.strokeStyle = rgba(bark, 0.92);
-      ctx.lineWidth = Math.max(0.8, wb * 0.34);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(sx + ox * 0.7, sy - H * 0.44);
-      ctx.quadraticCurveTo(sx + ox - H * 0.05, sy - H * 0.50, sx + ox - H * 0.15, sy - H * 0.54);
-      ctx.moveTo(sx + ox * 0.75, sy - H * 0.52);
-      ctx.quadraticCurveTo(sx + ox + H * 0.06, sy - H * 0.58, sx + ox + H * 0.14, sy - H * 0.60);
-      ctx.stroke();
-    }
-
-    // tajuk
-    var cy = sy - H * 0.60;
-    var sway = Math.sin(S.t * 0.5 + t.phase) * 0.008;
-    var near = H > 78 && t.depth > 0.38;
-    var dir = light > 0 ? (skyCache.hour < 12 ? 1 : -1) : 1;
-
-    ctx.save();
-    ctx.translate(sx + ox, cy);
-    ctx.rotate(sway);
-    ctx.translate(-(sx + ox), -cy);
-
-    clusterPath(t.crown, sx + ox, cy, H, 1, 0, 0);
-
-    if (t === S.newest) {
-      // Rim tipis di luar tajuk: bentuk pohon tetap terbaca tanpa glow blob.
-      ctx.fillStyle = 'rgba(198,255,184,0.30)';
-      clusterPath(t.crown, sx + ox, cy, H, 1.07, 0, 0);
-      ctx.fill();
-      clusterPath(t.crown, sx + ox, cy, H, 1, 0, 0);
-    }
-
-    if (near) {
-      var g = ctx.createRadialGradient(
-        sx + ox - dir * H * 0.13, cy - H * 0.16, H * 0.02,
-        sx + ox - dir * H * 0.02, cy - H * 0.02, H * 0.46
-      );
-      g.addColorStop(0, rgba(cHi));
-      g.addColorStop(0.5, rgba(cMid));
-      g.addColorStop(1, rgba(cBase));
-      ctx.fillStyle = g;
-    } else {
-      ctx.fillStyle = rgba(cBase);
-    }
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  function render() {
-    var sk = currentSky();
-    var light = sk.light;
-    var dark = 1 - light;
-    var W = S.w, H = S.h, hz = S.horizon, i;
-
-    var sky = ctx.createLinearGradient(0, 0, 0, hz * 1.2);
-    sky.addColorStop(0, rgba(sk.top));
-    sky.addColorStop(0.58, rgba(sk.mid));
-    sky.addColorStop(1, rgba(sk.low));
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, hz + 2);
-
-    if (dark > 0.12) {
-      ctx.fillStyle = '#DEE8DE';
-      for (i = 0; i < S.stars.length; i++) {
-        var st = S.stars[i];
-        var tw = 0.55 + 0.45 * Math.sin(S.t * 0.6 + st.ph);
-        ctx.globalAlpha = dark * st.a * tw;
-        ctx.beginPath();
-        ctx.arc(st.x, st.y, st.r, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    drawOrb(light);
-
-    for (i = 0; i < S.clouds.length; i++) {
-      var c = S.clouds[i];
-      var cx = (c.x + S.t * (2.5 + i)) % (W + c.w * 2) - c.w;
-      var cg = ctx.createRadialGradient(cx, c.y, 0, cx, c.y, c.w * 0.5);
-      cg.addColorStop(0, rgba(mix(sk.mid, [255, 255, 255], 0.5), c.a * (0.5 + light)));
-      cg.addColorStop(1, rgba(mix(sk.mid, [255, 255, 255], 0.5), 0));
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.ellipse(cx, c.y, c.w * 0.5, c.h, 0, 0, TAU);
-      ctx.fill();
-    }
-
-    var haze = ctx.createLinearGradient(0, hz - H * 0.24, 0, hz + 8);
-    haze.addColorStop(0, rgba(sk.low, 0));
-    haze.addColorStop(1, rgba(sk.low, 0.30 + 0.28 * light));
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, hz - H * 0.24, W, H * 0.24 + 8);
-
-    for (i = 0; i < S.ridges.length; i++) {
-      var r = S.ridges[i];
-      ctx.fillStyle = rgba(mix(sk.low, DARK, 0.34 + i * 0.19));
-      ctx.beginPath();
-      ctx.moveTo(r.pts[0][0], r.pts[0][1]);
-      for (var j = 1; j < r.pts.length; j++) ctx.lineTo(r.pts[j][0], r.pts[j][1]);
-      ctx.lineTo(W + 60, r.base + 60);
-      ctx.lineTo(-60, r.base + 60);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    var ground = ctx.createLinearGradient(0, hz, 0, H);
-    ground.addColorStop(0, rgba(mix(sk.low, DARK, 0.58)));
-    ground.addColorStop(0.35, rgba(mix(sk.low, DARK, 0.80)));
-    ground.addColorStop(1, rgba(mix(sk.low, DARK, 0.96)));
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, hz, W, H - hz);
-
-    // treeline jauh
-    ctx.fillStyle = rgba(mix(sk.low, DARK, 0.52));
-    for (i = 0; i < S.band.length; i++) {
-      var bnd = S.band[i];
-      ctx.beginPath();
-      ctx.ellipse(bnd.x, hz + 4, bnd.w, bnd.h, 0, Math.PI, TAU);
-      ctx.fill();
-    }
-
-    // kabut yang menempel di tanah
-    var mist = ctx.createLinearGradient(0, hz - 4, 0, hz + H * 0.10);
-    mist.addColorStop(0, rgba(sk.low, 0.24 + 0.16 * light));
-    mist.addColorStop(1, rgba(sk.low, 0));
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, hz - 4, W, H * 0.10 + 4);
-
-    S.hit.length = 0;
-    var zoom = S.view.zoom;
-    for (i = 0; i < S.trees.length; i++) {
-      var t = S.trees[i];
-      var sx = (treeWorldX(t) - S.view.x) * zoom;
-      if (sx < -320 || sx > W + 320) continue;
-
-      var p = Math.pow(t.depth, 1.25);
-      var sy = hz + p * (S.ground - hz);
-      var sc = (0.20 + 1.15 * Math.pow(t.depth, 1.15)) * S.sBase * zoom;
-      var th = 200 * t.h * sc;
-      if (t === S.newest) th = Math.max(th, 104 * S.sBase);
-
-      drawTree(t, sx, sy, th, light, sk.low);
-      S.hit.push({ t: t, sx: sx, sy: sy, H: th });
-    }
-
-    if (dark > 0.45) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (i = 0; i < 34; i++) {
-        var rnd = mulberry32(9000 + i * 17);
-        var bx = rnd() * W;
-        var by = hz + rnd() * (H - hz) * 0.95;
-        var ph = rnd() * TAU;
-        var fx = bx + Math.sin(S.t * 0.35 + ph) * 26;
-        var fy = by + Math.cos(S.t * 0.27 + ph * 1.4) * 16;
-        var blink = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(S.t * 0.9 + ph * 2)), 2);
-
-        ctx.globalAlpha = dark * blink * 0.5;
-        ctx.fillStyle = '#C9D46A';
-        ctx.beginPath();
-        ctx.arc(fx, fy, 5, 0, TAU);
-        ctx.fill();
-
-        ctx.globalAlpha = dark * blink * 0.9;
-        ctx.fillStyle = '#EDF0B4';
-        ctx.beginPath();
-        ctx.arc(fx, fy, 1.2, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    var aktif = S.hover ? S.hover.t : S.selected;
-    if (aktif) {
-      for (i = 0; i < S.hit.length; i++) {
-        if (S.hit[i].t === aktif) {
-          var hh = S.hit[i];
-          var on = S.hover && S.hover.t === aktif;
-          ctx.strokeStyle = 'rgba(201,168,124,' + (on ? 0.6 : 0.34) + ')';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.ellipse(hh.sx, hh.sy + 1, Math.max(12, hh.H * 0.22), Math.max(3, hh.H * 0.05), 0, 0, TAU);
-          ctx.stroke();
-          break;
+    for (r = 0; r < horizonRow; r++) {
+      var d = r / Math.max(1, horizonRow);
+      var p = 0.006 + 0.055 * d * d;
+      for (c = 0; c < S.cols; c++) {
+        if (hash2(c + 1, r + 1) < p) {
+          var ch = d > 0.78 ? ':' : (d > 0.48 ? '.' : '`');
+          put(c, r, ch, skyColor);
         }
       }
     }
 
-    // Penanda pohon terbaru: pin kecil + cincin yang berdenyut pelan, supaya
-    // pohon hari ini tetap ketemu meski tumbuh jauh di garis horizon.
-    if (S.newest && S.newest !== aktif) {
-      for (i = 0; i < S.hit.length; i++) {
-        if (S.hit[i].t !== S.newest) continue;
-        var hn = S.hit[i];
-        var pulse = 0.5 + 0.5 * Math.sin(S.t * 1.6);
-        var pinY = hn.sy - hn.H - 16;
-        var haloR = Math.max(30, hn.H * 0.95);
+    if (light < 0.72) {
+      for (var i = 0; i < S.stars.length; i++) {
+        var st = S.stars[i];
+        if (st.r >= horizonRow || st.c >= S.cols) continue;
+        var tw = 0.5 + 0.5 * Math.sin(S.t * 0.7 + st.ph);
+        var a = (0.18 + 0.62 * tw) * (1 - light * 0.8) * st.a;
+        if (a < 0.12) continue;
+        put(st.c, st.r, tw > 0.72 ? '*' : (tw > 0.36 ? '+' : '.'), 'rgba(198,255,184,' + a.toFixed(2) + ')');
+      }
+    }
 
-        var halo = ctx.createRadialGradient(hn.sx, hn.sy - hn.H * 0.55, 0, hn.sx, hn.sy - hn.H * 0.55, haloR);
-        halo.addColorStop(0, 'rgba(201,168,124,' + (0.06 + 0.04 * pulse) + ')');
-        halo.addColorStop(1, 'rgba(201,168,124,0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(hn.sx, hn.sy - hn.H * 0.55, haloR, 0, TAU);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(201,168,124,' + (0.18 + 0.14 * pulse) + ')';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(hn.sx, hn.sy + 1, Math.max(14, hn.H * 0.26), Math.max(4, hn.H * 0.06), 0, 0, TAU);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(201,168,124,' + (0.22 + 0.18 * pulse) + ')';
-        ctx.beginPath();
-        ctx.moveTo(hn.sx, pinY + 4);
-        ctx.lineTo(hn.sx, hn.sy - hn.H + 2);
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(201,168,124,' + (0.5 + 0.3 * pulse) + ')';
-        ctx.beginPath();
-        ctx.arc(hn.sx, pinY, 2.4, 0, TAU);
-        ctx.fill();
-
-        ctx.font = '500 8.5px "IBM Plex Mono", ui-monospace, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(201,168,124,' + (0.45 + 0.22 * pulse) + ')';
-        ctx.fillText('BARU', hn.sx, pinY - 9);
-        break;
+    for (r = horizonRow; r < S.rows; r++) {
+      var g = (r - horizonRow) / Math.max(1, S.rows - horizonRow);
+      var p2 = 0.012 + 0.10 * g;
+      for (c = 0; c < S.cols; c++) {
+        if (hash2(c + 7, r + 3) < p2) {
+          var ch2 = g < 0.32 ? '.' : (g < 0.68 ? '_' : (hash2(c, r) < 0.55 ? ',' : '_'));
+          put(c, r, ch2, groundColor);
+        }
       }
     }
   }
 
+  function drawRidge(sky, layer) {
+    var horizonRow = Math.round(S.horizon / S.cellH);
+    var amp = layer === 0 ? 3 : 2;
+    var base = horizonRow - (layer === 0 ? 1 : 4);
+    var seed = layer === 0 ? 1.7 : 4.3;
+    var color = layer === 0
+      ? 'rgba(79,122,85,' + (0.28 + 0.18 * sky.light).toFixed(2) + ')'
+      : 'rgba(42,64,48,' + (0.58 + 0.14 * sky.light).toFixed(2) + ')';
+
+    var prev = null;
+    for (var c = 0; c < S.cols; c++) {
+      var u = c / Math.max(1, S.cols);
+      var v = Math.sin(u * TAU * 2.1 + seed) * 0.50
+        + Math.sin(u * TAU * 4.7 + seed * 2.0) * 0.30
+        + Math.sin(u * TAU * 9.3 + seed * 3.0) * 0.20;
+      var r = base + Math.round(v * amp);
+
+      if (prev !== null && r < prev) {
+        put(c, r + 1, '/', color);
+        put(c, r, '^', color);
+      } else if (prev !== null && r > prev) {
+        put(c, r, '\\', color);
+      } else {
+        put(c, r, '_', color);
+      }
+      prev = r;
+    }
+  }
+
+  function drawOrb(sky) {
+    var light = sky.light;
+    var hour = sky.hour;
+    var day = light > 0.16;
+    var p, color, glyph;
+
+    if (day) {
+      p = clamp((hour - 6) / 12, 0, 1);
+      color = 'rgba(216,178,90,0.82)';
+      glyph = [' .-. ', '( @ )', " '-' "];
+    } else {
+      var nh = hour < 6 ? hour + 24 : hour;
+      p = clamp((nh - 18) / 12, 0, 1);
+      color = 'rgba(198,255,184,0.66)';
+      glyph = [' .-. ', '( o )', " '-' "];
+    }
+
+    var c = Math.round(S.cols * (0.38 + 0.44 * p));
+    var r = Math.round((S.horizon / S.cellH) * (0.72 - 0.50 * Math.sin(Math.PI * p)));
+
+    for (var y = 0; y < glyph.length; y++) {
+      for (var x = 0; x < glyph[y].length; x++) {
+        if (glyph[y][x] !== ' ') put(c - 2 + x, r - 1 + y, glyph[y][x], color);
+      }
+    }
+  }
+
+  function drawTreeAscii(t, sx, sy, hpx, light) {
+    var targetRows = clamp(Math.round(hpx / S.cellH), 4, 30);
+    if (t === S.newest) targetRows = Math.max(targetRows, S.w < 620 ? 10 : 12);
+
+    var spr = spriteFor(t, targetRows);
+    var baseCol = Math.round(sx / S.cellW);
+    var baseRow = Math.round(sy / S.cellH);
+    var c0 = baseCol - Math.floor(spr.w / 2) + Math.round(t.lean * 1.2);
+    var r0 = baseRow - spr.h + 1;
+    var col = treeColors(t, light);
+
+    for (var r = 0; r < spr.h; r++) {
+      var row = spr.rows[r];
+      for (var c = 0; c < spr.w; c++) {
+        var cell = row[c];
+        if (!cell) continue;
+        var color = cell.kind === 'trunk' ? col.trunk : (cell.kind === 'edge' ? col.edge : col.leaf);
+        put(c0 + c, r0 + r, cell.ch, color);
+      }
+    }
+
+    S.hit.push({ t: t, sx: sx, sy: sy, H: spr.h * S.cellH, W: spr.w * S.cellW });
+  }
+
+  function drawTrees(sky) {
+    var zoom = S.view.zoom;
+    var newestItem = null;
+    S.hit.length = 0;
+
+    for (var i = 0; i < S.trees.length; i++) {
+      var t = S.trees[i];
+      var sx = (treeWorldX(t) - S.view.x) * zoom;
+      if (sx < -260 || sx > S.w + 260) continue;
+
+      var p = Math.pow(t.depth, 1.25);
+      var sy = S.horizon + p * (S.ground - S.horizon);
+      var sc = (0.20 + 1.15 * Math.pow(t.depth, 1.15)) * S.sBase * zoom;
+      var hpx = 200 * t.h * sc;
+
+      // Pohon terbaru selalu digambar terakhir supaya tidak tertutup
+      // pohon lain yang kebetulan lebih dekat kamera.
+      if (t === S.newest) {
+        newestItem = { t: t, sx: sx, sy: sy, hpx: hpx };
+      } else {
+        drawTreeAscii(t, sx, sy, hpx, sky.light);
+      }
+    }
+
+    if (newestItem) {
+      drawTreeAscii(newestItem.t, newestItem.sx, newestItem.sy, newestItem.hpx, sky.light);
+    }
+  }
+
+  function drawFireflies(sky) {
+    if (sky.light > 0.42) return;
+
+    for (var i = 0; i < S.fireflies.length; i++) {
+      var f = S.fireflies[i];
+      var tw = 0.5 + 0.5 * Math.sin(S.t * f.sp + f.ph);
+      if (tw < 0.18) continue;
+
+      var c = Math.round(f.c + Math.sin(S.t * 0.32 + f.ph) * 2);
+      var r = Math.round(f.r + Math.cos(S.t * 0.24 + f.ph * 1.3));
+      var a = (0.18 + 0.52 * tw) * (1 - sky.light);
+
+      put(c, r, tw > 0.70 ? '+' : '.', 'rgba(216,178,90,' + a.toFixed(2) + ')');
+    }
+  }
+
+  function flushGrid() {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, S.w, S.h);
+
+    ctx.font = S.fontSize + 'px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    var buckets = new Map();
+    for (var i = 0; i < S.ch.length; i++) {
+      var ch = S.ch[i];
+      if (ch === ' ' || !S.co[i]) continue;
+      var color = S.co[i];
+      var arr = buckets.get(color);
+      if (!arr) {
+        arr = [];
+        buckets.set(color, arr);
+      }
+      arr.push(i % S.cols, Math.floor(i / S.cols), ch);
+    }
+
+    buckets.forEach(function (arr, color) {
+      ctx.fillStyle = color;
+      for (var k = 0; k < arr.length; k += 3) {
+        ctx.fillText(arr[k + 2], arr[k] * S.cellW, arr[k + 1] * S.cellH);
+      }
+    });
+  }
+
+  function findHit(t) {
+    for (var i = 0; i < S.hit.length; i++) {
+      if (S.hit[i].t === t) return S.hit[i];
+    }
+    return null;
+  }
+
+  function drawMarker() {
+    var hn = S.newest ? findHit(S.newest) : null;
+    if (!hn) return;
+
+    var top = hn.sy - hn.H;
+    var size = Math.max(9, S.fontSize * 0.84);
+
+    ctx.save();
+    ctx.font = '500 ' + size + 'px ' + FONT;
+    ctx.fillStyle = AMBER;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('[BARU]', hn.sx, top - 7);
+    ctx.fillText('|', hn.sx, top - 1);
+
+    ctx.textBaseline = 'top';
+    var half = Math.max(9, hn.W * 0.34);
+    ctx.fillText('(', hn.sx - half, hn.sy + 2);
+    ctx.fillText(')', hn.sx + half, hn.sy + 2);
+    ctx.restore();
+  }
+
+  function drawSelection() {
+    var aktif = S.hover ? S.hover.t : S.selected;
+    if (!aktif) return;
+
+    var hn = findHit(aktif);
+    if (!hn) return;
+
+    var size = Math.max(10, S.fontSize);
+    var half = Math.max(9, hn.W * 0.55);
+
+    ctx.save();
+    ctx.font = '500 ' + size + 'px ' + FONT;
+    ctx.fillStyle = AMBER;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.fillText('>', hn.sx - half, hn.sy - hn.H * 0.5);
+    ctx.textAlign = 'left';
+    ctx.fillText('<', hn.sx + half, hn.sy - hn.H * 0.5);
+    ctx.restore();
+  }
+
+  function render() {
+    var sky = currentSky();
+    resetGrid();
+    drawBackground(sky);
+    drawOrb(sky);
+    drawRidge(sky, 0);
+    drawRidge(sky, 1);
+    drawTrees(sky);
+    drawFireflies(sky);
+    flushGrid();
+    drawMarker();
+    drawSelection();
+  }
+
   function tick(now) {
     if (!S.last) S.last = now;
-    var dt = Math.min(0.06, (now - S.last) / 1000);
+    var dt = Math.min(0.1, (now - S.last) / 1000);
     S.last = now;
-    S.t += dt;
-    render();
+    if (!REDUCE) S.t += dt;
+
+    if (now - S.lastDraw > 68) {
+      S.lastDraw = now;
+      render();
+    }
+
     requestAnimationFrame(tick);
   }
 
@@ -673,15 +618,15 @@
   var drag = null;
   var pinch = null;
 
-  function markInteracted() { S.dijelajahi = true; }
+  function markInteracted() { /* penanda untuk eksperimen berikutnya */ }
 
   function hitTest(px, py) {
     for (var i = S.hit.length - 1; i >= 0; i--) {
       var h = S.hit[i];
-      var cx = h.sx + h.t.lean * h.H * 0.13;
-      var cy = h.sy - h.H * 0.60;
-      var rx = Math.max(16, h.H * 0.33);
-      var ry = Math.max(18, h.H * 0.30);
+      var cx = h.sx + Math.round(h.t.lean * 1.2) * S.cellW;
+      var cy = h.sy - h.H * 0.55;
+      var rx = Math.max(14, h.W * 0.58);
+      var ry = Math.max(14, h.H * 0.55);
       var dx = (px - cx) / rx;
       var dy = (py - cy) / ry;
       if (dx * dx + dy * dy <= 1) return h;
@@ -690,12 +635,16 @@
   }
 
   function showTip(h, px, py) {
-    if (!h) { tip.dataset.on = '0'; tip.setAttribute('aria-hidden', 'true'); return; }
+    if (!h) {
+      tip.dataset.on = '0';
+      tip.setAttribute('aria-hidden', 'true');
+      return;
+    }
     document.getElementById('tip-nama').textContent = h.t.sp.nama;
     document.getElementById('tip-meta').textContent =
       fmtTanggal.format(parseDay(h.t.date)) + ' · hari ke-' + h.t.day;
     tip.style.left = px + 'px';
-    tip.style.top = (py - 6) + 'px';
+    tip.style.top = (py - 8) + 'px';
     tip.dataset.on = '1';
     tip.setAttribute('aria-hidden', 'false');
   }
@@ -712,12 +661,13 @@
       panel.setAttribute('aria-hidden', 'true');
       return;
     }
-    document.getElementById('p-eyebrow').textContent = 'Spesimen · hari ke-' + t.day;
+
+    document.getElementById('p-eyebrow').textContent = 'HARI KE-' + t.day;
     document.getElementById('p-nama').textContent = t.sp.nama;
     document.getElementById('p-latin').textContent = t.sp.latin;
     document.getElementById('p-tanggal').textContent = fmtTanggal.format(parseDay(t.date));
     document.getElementById('p-tinggi').textContent = '± ' + Math.round(5 + t.h * 20) + ' m';
-    document.getElementById('p-posisi').textContent = '#' + t.day + ' dari ' + S.trees.length;
+    document.getElementById('p-posisi').textContent = '#' + t.day + ' / ' + S.trees.length;
 
     var catatan = document.getElementById('p-catatan');
     if (t.notes) {
@@ -828,6 +778,18 @@
 
   // -------------------------------------------------------------------- mode
 
+  function parseDay(s) {
+    var p = s.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]);
+  }
+
+  function dayKey(d) {
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  var fmtTanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
   function hitungRentet(rows) {
     if (!rows.length) return 0;
     var set = {};
@@ -842,12 +804,14 @@
     return n;
   }
 
+  function pad3(n) { return String(n).padStart(3, '0'); }
+
   function perbaruiAngka(rows) {
     var set = {};
     rows.forEach(function (r) { set[r.species] = 1; });
-    document.getElementById('n-pohon').textContent = rows.length;
-    document.getElementById('n-rentet').textContent = hitungRentet(rows);
-    document.getElementById('n-spesies').textContent = Object.keys(set).length;
+    document.getElementById('n-pohon').textContent = pad3(rows.length);
+    document.getElementById('n-rentet').textContent = pad3(hitungRentet(rows));
+    document.getElementById('n-spesies').textContent = pad3(Object.keys(set).length);
   }
 
   function labelZona() {
@@ -861,9 +825,20 @@
 
   function jam() {
     var d = new Date();
+    var hh = d.getHours();
+    var mm = d.getMinutes();
+    var zona = labelZona();
+
+    if (JAM_OVERRIDE !== null) {
+      hh = Math.floor(JAM_OVERRIDE) % 24;
+      mm = Math.round((JAM_OVERRIDE % 1) * 60);
+      if (mm === 60) { mm = 0; hh = (hh + 1) % 24; }
+      zona = 'pratinjau';
+    }
+
     document.getElementById('jam').textContent =
-      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    document.getElementById('zona').textContent = labelZona();
+      String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    document.getElementById('zona').textContent = zona;
   }
 
   function parseTsv(text) {
@@ -886,13 +861,16 @@
 
   function kosong() {
     document.getElementById('kosong').hidden = false;
+    document.getElementById('n-pohon').textContent = '000';
+    document.getElementById('n-rentet').textContent = '000';
+    document.getElementById('n-spesies').textContent = '000';
     document.getElementById('p-nama').textContent = 'Hutan';
   }
 
   function frameInitial() {
-    var target = Math.min(S.worldW, Math.max(520, S.w * 1.15));
+    var target = Math.min(S.worldW * 1.14, Math.max(520, S.w * 1.15));
     S.view.zoom = clamp(S.w / target, 0.5, 1.2);
-    var goal = S.newest ? treeWorldX(S.newest) - S.w * 0.62 / S.view.zoom : 0;
+    var goal = S.newest ? treeWorldX(S.newest) - S.w * 0.58 / S.view.zoom : 0;
     S.view.x = goal;
     clampView();
   }
@@ -932,6 +910,45 @@
           perbaruiAngka(rows);
           mulai();
           frameInitial();
+          render();
         });
     });
+
+  function buildTrees(rows, map) {
+    var list = [];
+    var fallback = { nama: 'Pohon', latin: '', hue: 132, spread: 1, form: 'round' };
+
+    rows.forEach(function (r, i) {
+      var sp = map.get(r.species) || fallback;
+      var rnd = mulberry32(hash32((r.seed || r.date) + '|' + r.date));
+      var depth = 0.14 + Math.pow(rnd(), 1.15) * 0.86;
+
+      var t = {
+        raw: r,
+        day: r.day || i + 1,
+        date: r.date,
+        x: typeof r.x === 'number' ? r.x : rnd(),
+        h: typeof r.h === 'number' ? r.h : 1,
+        hue: r.hue || 0,
+        sp: sp,
+        depth: depth,
+        lean: (rnd() - 0.5) * 0.9,
+        phase: rnd() * TAU,
+        notes: r.notes || '',
+        spriteCache: {}
+      };
+
+      t.sprite = makeCanopySprite(t);
+      list.push(t);
+    });
+
+    var newest = null;
+    for (var i = 0; i < list.length; i++) {
+      if (!newest || list[i].date > newest.date) newest = list[i];
+    }
+    S.newest = newest;
+
+    list.sort(function (a, b) { return a.depth - b.depth; });
+    return list;
+  }
 })();

@@ -2,9 +2,9 @@
 
 # Reboisasi
 
-**Hutan digital yang tumbuh satu pohon setiap hari.**
+**Hutan digital ASCII yang tumbuh satu pohon setiap hari.**
 
-<img src="assets/hutan.jpg" alt="Hutan Reboisasi: deretan pohon di bawah langit pagi" width="100%">
+<img src="assets/hutan-ascii.png" alt="Hutan Reboisasi dirender sebagai karakter ASCII di terminal hijau fosfor" width="100%">
 
 <img src="assets/stats.svg" alt="Statistik hutan Reboisasi" width="640">
 
@@ -20,7 +20,9 @@
 
 Setiap hari, satu pohon ditanam di repositori ini. Pohon itu bukan gambar tempelan: ia punya tanggal, spesies, tinggi, dan posisi yang dihitung deterministik dari tanggalnya sendiri. Pohon yang ditanam hari ini akan tampil persis sama sepuluh tahun lagi.
 
-Semua pohon berkumpul menjadi satu hutan yang bisa dijelajahi di **[halaman hutan](index.html)** — ada siklus siang dan malam yang mengikuti jam setempat, kunang-kunang saat gelap, dan setiap pohon bisa diklik untuk dibaca asal-usulnya.
+Semua pohon berkumpul menjadi satu hutan ASCII yang bisa dijelajahi di **[halaman hutan](index.html)**. Langit, garis horizon, tanah, dan tajuk pohon semuanya dirender sebagai karakter monospace di atas kanvas; kamera bisa digeser dan di-zoom. Siklus siang-malam mengikuti jam setempat, kunang-kunang muncul saat gelap, dan setiap pohon bisa diklik untuk dibaca asal-usulnya.
+
+Ingin melihat suasana jam lain tanpa menunggu? Tambahkan `?jam=18.5` pada URL halaman hutan.
 
 ## Cara kerjanya
 
@@ -104,7 +106,7 @@ Catatan itu muncul saat pohon diklik. Hutan tetap tumbuh tanpa catatan, tapi cat
 | `scripts/plant.ps1` | Menanam pohon dan (opsional) commit. |
 | `scripts/stats.ps1` | Merender `assets/stats.svg`. |
 | `scripts/lib.ps1` | Hash, tanggal, I/O, status README. |
-| `index.html` · `main.js` · `styles.css` | Hutan yang bisa dijelajahi. |
+| `index.html` · `main.js` · `styles.css` | Hutan ASCII yang bisa dijelajahi. |
 | `.github/workflows/plant.yml` | Penanaman harian otomatis. |
 | `.github/workflows/pages.yml` | Deploy halaman hutan ke GitHub Pages. |
 
