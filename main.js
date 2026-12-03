@@ -248,8 +248,19 @@
   }
 
   function clampView() {
-    var maxX = Math.max(0, S.worldW - S.w / S.view.zoom);
-    S.view.x = clamp(S.view.x, 0, maxX);
+    var vw = S.w / S.view.zoom;
+    var minX = 0;
+
+    // Pohon terbaru tidak boleh tersembunyi di balik judul di kiri. Saat
+    // hutan masih kecil, izinkan kamera bergeser sedikit ke kiri supaya
+    // pohon hari ini duduk di sisi kanan teks.
+    if (S.newest) {
+      var fokus = S.w * 0.54 / S.view.zoom;
+      minX = Math.min(0, treeWorldX(S.newest) - fokus);
+    }
+
+    var maxX = Math.max(minX, S.worldW - vw);
+    S.view.x = clamp(S.view.x, minX, maxX);
   }
 
   function treeWorldX(t) {
@@ -446,6 +457,13 @@
     } else {
       ctx.fillStyle = rgba(cBase);
     }
+    if (t === S.newest) {
+      // Cahaya tipis di balik tajuk supaya pohon terbaru tetap terbaca
+      // meski tumbuh jauh dan gelap di garis horizon. Saat siang, kilaunya
+      // diturunkan agar tidak terasa seperti lampu.
+      ctx.shadowColor = 'rgba(201,168,124,' + (0.18 + 0.37 * (1 - light)).toFixed(3) + ')';
+      ctx.shadowBlur = Math.max(6, H * 0.12);
+    }
     ctx.fill();
 
     ctx.restore();
@@ -588,6 +606,49 @@
           ctx.stroke();
           break;
         }
+      }
+    }
+
+    // Penanda pohon terbaru: pin kecil + cincin yang berdenyut pelan, supaya
+    // pohon hari ini tetap ketemu meski tumbuh jauh di garis horizon.
+    if (S.newest && S.newest !== aktif) {
+      for (i = 0; i < S.hit.length; i++) {
+        if (S.hit[i].t !== S.newest) continue;
+        var hn = S.hit[i];
+        var pulse = 0.5 + 0.5 * Math.sin(S.t * 1.6);
+        var pinY = hn.sy - hn.H - 16;
+        var haloR = Math.max(30, hn.H * 0.95);
+
+        var halo = ctx.createRadialGradient(hn.sx, hn.sy - hn.H * 0.55, 0, hn.sx, hn.sy - hn.H * 0.55, haloR);
+        halo.addColorStop(0, 'rgba(201,168,124,' + (0.09 + 0.06 * pulse) + ')');
+        halo.addColorStop(1, 'rgba(201,168,124,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(hn.sx, hn.sy - hn.H * 0.55, haloR, 0, TAU);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(201,168,124,' + (0.18 + 0.14 * pulse) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(hn.sx, hn.sy + 1, Math.max(14, hn.H * 0.26), Math.max(4, hn.H * 0.06), 0, 0, TAU);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(201,168,124,' + (0.22 + 0.18 * pulse) + ')';
+        ctx.beginPath();
+        ctx.moveTo(hn.sx, pinY + 4);
+        ctx.lineTo(hn.sx, hn.sy - hn.H + 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(201,168,124,' + (0.5 + 0.3 * pulse) + ')';
+        ctx.beginPath();
+        ctx.arc(hn.sx, pinY, 2.4, 0, TAU);
+        ctx.fill();
+
+        ctx.font = '500 8.5px "IBM Plex Mono", ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(201,168,124,' + (0.45 + 0.22 * pulse) + ')';
+        ctx.fillText('BARU', hn.sx, pinY - 9);
+        break;
       }
     }
   }
@@ -828,9 +889,8 @@
   function frameInitial() {
     var target = Math.min(S.worldW, Math.max(520, S.w * 1.15));
     S.view.zoom = clamp(S.w / target, 0.5, 1.2);
-    var vw = S.w / S.view.zoom;
     var goal = S.newest ? treeWorldX(S.newest) - S.w * 0.62 / S.view.zoom : 0;
-    S.view.x = clamp(goal, 0, Math.max(0, S.worldW - vw));
+    S.view.x = goal;
     clampView();
   }
 
