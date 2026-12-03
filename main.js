@@ -386,6 +386,7 @@
     var fog = (1 - t.depth) * 0.62;
     var hue = t.sp.hue + t.hue;
     var baseL = 0.068 + 0.19 * light + 0.028 * t.depth;
+    if (t === S.newest) baseL += 0.06;
 
     var cBase = mix(hsl2rgb(hue, 0.38, baseL * 0.82), skyLow, fog);
     var cMid = mix(hsl2rgb(hue + 6, 0.41, baseL * 1.08), skyLow, fog * 0.94);
@@ -445,6 +446,14 @@
 
     clusterPath(t.crown, sx + ox, cy, H, 1, 0, 0);
 
+    if (t === S.newest) {
+      // Rim tipis di luar tajuk: bentuk pohon tetap terbaca tanpa glow blob.
+      ctx.fillStyle = 'rgba(198,255,184,0.30)';
+      clusterPath(t.crown, sx + ox, cy, H, 1.07, 0, 0);
+      ctx.fill();
+      clusterPath(t.crown, sx + ox, cy, H, 1, 0, 0);
+    }
+
     if (near) {
       var g = ctx.createRadialGradient(
         sx + ox - dir * H * 0.13, cy - H * 0.16, H * 0.02,
@@ -456,13 +465,6 @@
       ctx.fillStyle = g;
     } else {
       ctx.fillStyle = rgba(cBase);
-    }
-    if (t === S.newest) {
-      // Cahaya tipis di balik tajuk supaya pohon terbaru tetap terbaca
-      // meski tumbuh jauh dan gelap di garis horizon. Saat siang, kilaunya
-      // diturunkan agar tidak terasa seperti lampu.
-      ctx.shadowColor = 'rgba(201,168,124,' + (0.18 + 0.37 * (1 - light)).toFixed(3) + ')';
-      ctx.shadowBlur = Math.max(6, H * 0.12);
     }
     ctx.fill();
 
@@ -561,6 +563,7 @@
       var sy = hz + p * (S.ground - hz);
       var sc = (0.20 + 1.15 * Math.pow(t.depth, 1.15)) * S.sBase * zoom;
       var th = 200 * t.h * sc;
+      if (t === S.newest) th = Math.max(th, 104 * S.sBase);
 
       drawTree(t, sx, sy, th, light, sk.low);
       S.hit.push({ t: t, sx: sx, sy: sy, H: th });
@@ -620,7 +623,7 @@
         var haloR = Math.max(30, hn.H * 0.95);
 
         var halo = ctx.createRadialGradient(hn.sx, hn.sy - hn.H * 0.55, 0, hn.sx, hn.sy - hn.H * 0.55, haloR);
-        halo.addColorStop(0, 'rgba(201,168,124,' + (0.09 + 0.06 * pulse) + ')');
+        halo.addColorStop(0, 'rgba(201,168,124,' + (0.06 + 0.04 * pulse) + ')');
         halo.addColorStop(1, 'rgba(201,168,124,0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
