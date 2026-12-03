@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **1 pohon.** Terakhir menanam **Beringin** — *Ficus benjamina*.
+> **2 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
 <!-- HUTAN:END -->
 
 ## Apa ini
