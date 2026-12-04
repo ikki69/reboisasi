@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **2 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
+> **3 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
 <!-- HUTAN:END -->
 
 ## Apa ini
