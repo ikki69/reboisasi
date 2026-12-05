@@ -82,8 +82,10 @@ if ($Date) {
   [void]$targets.Add($Date)
 }
 elseif ($CatchUp) {
+  # Lanjutkan sehari setelah pohon terakhir. Memulai dari tanggal terakhir
+  # membuat workflow harian selalu no-op karena tanggal itu sudah tertanam.
   $mulai = if ($From) { ConvertTo-Hari $From }
-  elseif ($hariTerakhir) { ConvertTo-Hari $hariTerakhir }
+  elseif ($hariTerakhir) { (ConvertTo-Hari $hariTerakhir).AddDays(1) }
   else { ConvertTo-Hari $hariIni }
   $akhir = ConvertTo-Hari $hariIni
   if ($mulai -gt $akhir) {
