@@ -13,10 +13,6 @@ on:
         description: "Mulai dari tanggal (YYYY-MM-DD). Kosongkan untuk melanjutkan dari pohon terakhir."
         required: false
         default: ""
-      per_day:
-        description: "Jumlah commit per hari (1–50)."
-        required: false
-        default: "20"
 
 permissions:
   contents: write
@@ -45,10 +41,7 @@ jobs:
       - name: Tanam pohon yang belum ada
         shell: pwsh
         run: |
-          $perDay = 20
-          $rawPerDay = "${{ inputs.per_day }}"
-          if ($rawPerDay -match '^\d+$') { $perDay = [int]$rawPerDay }
-          $params = @{ CatchUp = $true; Commit = $true; PerDay = $perDay }
+          $params = @{ CatchUp = $true; Commit = $true }
           if ("${{ inputs.from }}" -ne "") { $params.From = "${{ inputs.from }}" }
           ./scripts/plant.ps1 @params
 
