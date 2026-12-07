@@ -57,12 +57,10 @@ $records = @(Read-Forest)
 $petaHari = @{}      # tanggal -> record
 $sudahAda = @{}      # tanggal -> slug spesies
 $hariPertama = $null
-$hariTerakhir = $null
 foreach ($r in $records) {
   $petaHari[$r.date] = $r
   $sudahAda[$r.date] = $r.species
   if (-not $hariPertama -or $r.date -lt $hariPertama) { $hariPertama = $r.date }
-  if (-not $hariTerakhir -or $r.date -gt $hariTerakhir) { $hariTerakhir = $r.date }
 }
 
 $tahapAda = @{}      # tanggal -> jumlah baris pertumbuhan
@@ -105,27 +103,23 @@ if ($Date) {
   Add-Target $Date
 }
 elseif ($CatchUp) {
+  # Mulai dari pohon pertama supaya hari yang terlewat di tengah tetap diisi.
   $mulai = if ($From) { ConvertTo-Hari $From }
-  elseif ($hariTerakhir) { (ConvertTo-Hari $hariTerakhir).AddDays(1) }
+  elseif ($hariPertama) { ConvertTo-Hari $hariPertama }
   else { ConvertTo-Hari $hariIni }
   $akhir = ConvertTo-Hari $hariIni
 
   if ($mulai -le $akhir) {
     $d = $mulai
     while ($d -le $akhir) {
-      Add-Target (Format-Hari $d)
-      $d = $d.AddDays(1)
-    }
-  }
-
-  # Lengkapi juga hari lama yang pohonnya sudah ada tetapi commit
-  # pertumbuhannya belum mencapai jumlah yang diminta. Ini yang membuat
-  # run harian bisa memperbaiki data lama tanpa menanam pohon kedua.
-  if (-not $From) {
-    foreach ($r in $records) {
-      $h = [string]$r.date
+      $h = Format-Hari $d
       $punya = if ($tahapAda.ContainsKey($h)) { [int]$tahapAda[$h] } else { 0 }
-      if ($punya -lt ($PerDay - 1)) { Add-Target $h }
+      # Tanam tanggal yang belum punya pohon, atau lengkapi tahap
+      # pertumbuhan hari lama yang commit-nya belum mencapai PerDay.
+      if (-not $sudahAda.ContainsKey($h) -or $punya -lt ($PerDay - 1)) {
+        Add-Target $h
+      }
+      $d = $d.AddDays(1)
     }
   }
 }
