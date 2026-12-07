@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **5 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
+> **6 pohon.** Terakhir menanam **Matoa** — *Pometia pinnata*.
 <!-- HUTAN:END -->
 
 ## Apa ini
