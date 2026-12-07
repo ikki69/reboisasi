@@ -3,6 +3,11 @@ name: Hutan
 on:
   push:
     branches: [main]
+  # Commit yang dibuat dengan GITHUB_TOKEN tidak memicu event push. Jadi
+  # setelah workflow Tanam selesai, halaman ikut di-deploy dari main terbaru.
+  workflow_run:
+    workflows: ["Tanam"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +21,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -23,6 +29,8 @@ jobs:
     steps:
       - name: Ambil repo
         uses: actions/checkout@v5
+        with:
+          ref: main
 
       - name: Susun situs
         run: |

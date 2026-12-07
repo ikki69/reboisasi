@@ -135,7 +135,9 @@ $($sel.ToString())
 </svg>
 "@
 
-Write-Utf8 -Path (Get-StatsPath) -Text ($svg.Trim() + "`n")
+# Normalisasi ke LF supaya Git tidak memperingatkan konversi CRLF di Windows.
+$svgText = ($svg.Trim() + "`n") -replace "`r`n", "`n"
+Write-Utf8 -Path (Get-StatsPath) -Text $svgText
 if (-not $Quiet) {
   Write-Host ("Kartu statistik diperbarui · {0} pohon · rentet {1} hari" -f $total, $rentet) -ForegroundColor DarkGray
 }

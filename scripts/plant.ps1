@@ -7,12 +7,14 @@
   (spesies, posisi, tinggi, warna) dihitung deterministik dari tanggalnya,
   sehingga pohon yang sama selalu tampil sama di mana pun.
 
-  Setiap tanggal yang baru ditanam menghasilkan satu commit yang menambahkan
-  pohon untuk tanggal tersebut. Tanggal yang sudah memiliki pohon dilewati.
+  Dengan -PerDay N (default 20), satu hari dipecah menjadi N commit: commit
+  pertama menanam pohonnya, commit ke-2 sampai ke-N mencatat tahap
+  pertumbuhannya di data/pertumbuhan.jsonl. Tanggal yang sudah punya pohon
+  tetapi tahapnya belum lengkap akan dilengkapi, bukan ditanam ulang.
 
 .EXAMPLE
-  pwsh scripts/plant.ps1
-  Tanam pohon untuk hari ini, lalu perbarui statistik.
+  pwsh scripts/plant.ps1 -Commit
+  Tanam pohon hari ini dengan 20 commit.
 
 .EXAMPLE
   pwsh scripts/plant.ps1 -Date 2026-12-02 -Commit
@@ -20,11 +22,11 @@
 
 .EXAMPLE
   pwsh scripts/plant.ps1 -CatchUp -Commit
-  Tanam semua tanggal yang terlewat sampai hari ini.
+  Tanam semua tanggal yang terlewat dan lengkapi tahap yang kurang.
 
 .EXAMPLE
-  pwsh scripts/plant.ps1 -CatchUp -Commit
-  Kejar tanggal yang terlewat; satu commit dan satu pohon per tanggal.
+  pwsh scripts/plant.ps1 -CatchUp -PerDay 20 -Commit -Push
+  Kejar tanggal yang terlewat, 20 commit untuk setiap hari, lalu dorong.
 #>
 [CmdletBinding()]
 param(
@@ -33,68 +35,115 @@ param(
   [string]$From,
   [switch]$Commit,
   [switch]$Push,
-  [int]$PerDay = 1
+  [int]$PerDay = 20
 )
 
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
-if ($PerDay -ne 1) {
-  throw 'Setiap tanggal hanya boleh menghasilkan satu commit yang menambahkan satu pohon. Parameter -PerDay selain 1 tidak didukung.'
+if ($PerDay -lt 1) {
+  throw '-PerDay minimal 1.'
+}
+if ($PerDay -gt 50) {
+  Write-Warning '-PerDay dibatasi 50 commit per hari.'
+  $PerDay = 50
 }
 
 $Salt = 'reboisasi/v1'
 $species = @(Read-Species)
 if ($species.Count -eq 0) { throw 'Katalog spesies kosong.' }
 
-# --- tentukan tanggal yang akan ditanam ------------------------------------
+# --- muat pohon dan tahap pertumbuhan yang sudah ada -----------------------
 $records = @(Read-Forest)
+$petaHari = @{}      # tanggal -> record
 $sudahAda = @{}      # tanggal -> slug spesies
 $hariPertama = $null
 $hariTerakhir = $null
 foreach ($r in $records) {
+  $petaHari[$r.date] = $r
   $sudahAda[$r.date] = $r.species
   if (-not $hariPertama -or $r.date -lt $hariPertama) { $hariPertama = $r.date }
   if (-not $hariTerakhir -or $r.date -gt $hariTerakhir) { $hariTerakhir = $r.date }
 }
 
+$tahapAda = @{}      # tanggal -> jumlah baris pertumbuhan
+$growthPath = Get-GrowthPath
+if (Test-Path -LiteralPath $growthPath) {
+  foreach ($baris in (Get-Content -LiteralPath $growthPath -Encoding UTF8)) {
+    if (-not $baris.Trim()) { continue }
+    try {
+      $g = $baris | ConvertFrom-Json
+      $kunci = [string]$g.date
+      if (-not $kunci) { continue }
+      if ($tahapAda.ContainsKey($kunci)) {
+        $tahapAda[$kunci] = [int]$tahapAda[$kunci] + 1
+      }
+      else {
+        $tahapAda[$kunci] = 1
+      }
+    }
+    catch { }
+  }
+}
+
+# --- tentukan tanggal yang akan diproses -----------------------------------
 $hariIni = Get-Today
 $targets = New-Object System.Collections.ArrayList
+$targetMap = @{}
+
+function Add-Target {
+  param([Parameter(Mandatory)][string]$Hari)
+  if (-not $script:targetMap.ContainsKey($Hari)) {
+    $script:targetMap[$Hari] = $true
+    [void]$script:targets.Add($Hari)
+  }
+}
 
 if ($Date) {
-  if (-not $Date -match '^\d{4}-\d{2}-\d{2}$') { throw "Format -Date harus YYYY-MM-DD (contoh: 2026-12-02)." }
-  [void]$targets.Add($Date)
+  if (-not $Date -match '^\d{4}-\d{2}-\d{2}$') {
+    throw "Format -Date harus YYYY-MM-DD (contoh: 2026-12-02)."
+  }
+  Add-Target $Date
 }
 elseif ($CatchUp) {
-  # Isi tanggal kosong di antara pohon pertama dan terakhir sebelum lanjut ke hari ini.
   $mulai = if ($From) { ConvertTo-Hari $From }
-  elseif ($hariTerakhir) {
-    $kandidat = ConvertTo-Hari $hariPertama
-    $akhirTertanam = ConvertTo-Hari $hariTerakhir
-    while ($kandidat -le $akhirTertanam -and $sudahAda.ContainsKey((Format-Hari $kandidat))) {
-      $kandidat = $kandidat.AddDays(1)
-    }
-    if ($kandidat -gt $akhirTertanam) { $kandidat = $akhirTertanam.AddDays(1) }
-    $kandidat
-  }
+  elseif ($hariTerakhir) { (ConvertTo-Hari $hariTerakhir).AddDays(1) }
   else { ConvertTo-Hari $hariIni }
   $akhir = ConvertTo-Hari $hariIni
-  if ($mulai -gt $akhir) {
-    Write-Host 'Tidak ada tanggal yang perlu ditanam.' -ForegroundColor DarkGray
-    return
+
+  if ($mulai -le $akhir) {
+    $d = $mulai
+    while ($d -le $akhir) {
+      Add-Target (Format-Hari $d)
+      $d = $d.AddDays(1)
+    }
   }
-  $d = $mulai
-  while ($d -le $akhir) {
-    [void]$targets.Add((Format-Hari $d))
-    $d = $d.AddDays(1)
+
+  # Lengkapi juga hari lama yang pohonnya sudah ada tetapi commit
+  # pertumbuhannya belum mencapai jumlah yang diminta. Ini yang membuat
+  # run harian bisa memperbaiki data lama tanpa menanam pohon kedua.
+  if (-not $From) {
+    foreach ($r in $records) {
+      $h = [string]$r.date
+      $punya = if ($tahapAda.ContainsKey($h)) { [int]$tahapAda[$h] } else { 0 }
+      if ($punya -lt ($PerDay - 1)) { Add-Target $h }
+    }
   }
 }
 else {
-  [void]$targets.Add($hariIni)
+  Add-Target $hariIni
+}
+
+$targets = @($targets | Sort-Object)
+if ($targets.Count -eq 0) {
+  Write-Host 'Tidak ada tanggal yang perlu ditanam.' -ForegroundColor DarkGray
+  return
 }
 
 if ($Commit) {
   & git rev-parse --git-dir *> $null
-  if ($LASTEXITCODE -ne 0) { throw 'Folder ini belum berupa repo git. Jalankan: git init -b main' }
+  if ($LASTEXITCODE -ne 0) {
+    throw 'Folder ini belum berupa repo git. Jalankan: git init -b main'
+  }
 
   # Jangan gagal hanya karena identitas git belum diatur.
   $emailGit = & git config --get user.email 2>$null
@@ -107,8 +156,13 @@ if ($Commit) {
 # --- bantuan commit --------------------------------------------------------
 
 function Set-CommitStamp {
-  param([Parameter(Mandatory)][string]$Hari)
-  $stamp = '{0}T09:17:00+07:00' -f $Hari
+  param(
+    [Parameter(Mandatory)][string]$Hari,
+    [int]$Detik = 0
+  )
+  # Semua commit satu hari memakai tanggal yang sama; detiknya maju sedikit
+  # supaya urutan tahap enak dibaca di git log.
+  $stamp = '{0}T09:17:{1:00}+07:00' -f $Hari, $Detik
   $env:GIT_AUTHOR_DATE = $stamp
   $env:GIT_COMMITTER_DATE = $stamp
 }
@@ -121,25 +175,82 @@ function Clear-CommitStamp {
 function Save-Commit {
   param(
     [Parameter(Mandatory)][string]$Hari,
-    [Parameter(Mandatory)][string]$Pesan
+    [Parameter(Mandatory)][string]$Pesan,
+    [Parameter(Mandatory)][string[]]$Files,
+    [int]$Detik = 0
   )
-  Set-CommitStamp -Hari $Hari
-  & git add -A -- data/forest.jsonl assets/stats.svg README.md | Out-Null
-  & git commit -q -m $Pesan -- data/forest.jsonl assets/stats.svg README.md
+
+  $paths = @($Files)
+  if ($paths.Count -eq 0) { throw 'Save-Commit butuh minimal satu berkas.' }
+
+  Set-CommitStamp -Hari $Hari -Detik $Detik
+  $addArgs = @('add', '-A', '--') + $paths
+  & git @addArgs | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Clear-CommitStamp
+    return $false
+  }
+
+  $commitArgs = @('commit', '-q', '-m', $Pesan, '--') + $paths
+  & git @commitArgs
+  $ok = ($LASTEXITCODE -eq 0)
   Clear-CommitStamp
-  return ($LASTEXITCODE -eq 0)
+  return $ok
 }
 
-# --- tanam -----------------------------------------------------------------
+# Tahap pertumbuhan: persentase tinggi akhir, mengikuti kurva yang melambat.
+function Get-TinggiTahap {
+  param([int]$Tahap, [int]$Dari)
+  $akhir = 1.0 - [math]::Exp(-3.2)
+  $kini = 1.0 - [math]::Exp(-3.2 * ($Tahap / [double]$Dari))
+  return [int][math]::Round(100.0 * $kini / $akhir)
+}
+
+function Add-TahapPertumbuhan {
+  param(
+    [Parameter(Mandatory)][string]$Hari,
+    [Parameter(Mandatory)][int]$NomorHari,
+    [Parameter(Mandatory)][int]$Tahap,
+    [Parameter(Mandatory)][int]$Dari,
+    [Parameter(Mandatory)][double]$Tinggi
+  )
+  $persen = Get-TinggiTahap -Tahap $Tahap -Dari $Dari
+  $cm = [int][math]::Round(100.0 * $Tinggi * ($persen / 100.0))
+  $tmpl = '{{"date":"{0}","day":{1},"tahap":{2},"dari":{3},"tumbuh":{4},"tinggi_cm":{5}}}'
+  $baris = $tmpl -f $Hari, $NomorHari, $Tahap, $Dari, $persen, $cm
+  Add-GrowthLine $baris
+}
+
+# --- tanam / lengkapi ------------------------------------------------------
 $ditanam = 0
+$ditambal = 0
 $nomor = $records.Count
 
 foreach ($hari in $targets) {
   $d = ConvertTo-Hari $hari
 
-  # Setiap tanggal hanya memiliki satu pohon dan satu commit penanaman.
+  # Sudah ada pohonnya? Lengkapi tahap pertumbuhan yang belum tercatat.
   if ($sudahAda.ContainsKey($hari)) {
-    Write-Host "  · $hari sudah punya pohon, dilewati." -ForegroundColor DarkGray
+    $sudah = if ($tahapAda.ContainsKey($hari)) { [int]$tahapAda[$hari] } else { 0 }
+    $maksTahap = $PerDay - 1
+
+    if ($Commit -and $maksTahap -gt $sudah) {
+      $rec = $petaHari[$hari]
+      $nomorHari = if ($rec.PSObject.Properties['day']) { [int]$rec.day } else { 0 }
+      $tinggiRec = if ($rec.PSObject.Properties['h']) { [double]$rec.h } else { 1.0 }
+
+      for ($t = $sudah + 2; $t -le $PerDay; $t++) {
+        Add-TahapPertumbuhan -Hari $hari -NomorHari $nomorHari -Tahap $t -Dari $PerDay -Tinggi $tinggiRec
+        $ok = Save-Commit -Hari $hari -Detik ($t - 1) -Files @('data/pertumbuhan.jsonl') -Pesan ('Reboisasi {0} · pertumbuhan {1}/{2}' -f $hari, $t, $PerDay)
+        if (-not $ok) { throw "Commit tahap $t untuk $hari gagal." }
+      }
+      $tahapAda[$hari] = $maksTahap
+      $ditambal++
+      Write-Host ("  · {0} sudah punya pohon; tahap pertumbuhan dilengkapi sampai {1}." -f $hari, $PerDay) -ForegroundColor DarkGray
+    }
+    else {
+      Write-Host "  · $hari sudah punya pohon, dilewati." -ForegroundColor DarkGray
+    }
     continue
   }
 
@@ -170,6 +281,7 @@ foreach ($hari in $targets) {
   $line = $tmpl -f $hari, $nomor, $sp.Slug, $xStr, $hStr, $hueGeser, $seed
 
   Add-ForestLine $line
+  $petaHari[$hari] = [pscustomobject]@{ date = $hari; day = $nomor; species = $sp.Slug; h = $tinggi }
   $sudahAda[$hari] = $sp.Slug
   $ditanam++
 
@@ -181,19 +293,28 @@ foreach ($hari in $targets) {
   & (Join-Path $PSScriptRoot 'stats.ps1') -Quiet
 
   if ($Commit) {
-    $ok = Save-Commit -Hari $hari -Pesan ('Reboisasi {0} · {1} (hari ke-{2})' -f $hari, $sp.Nama, $nomor)
+    $ok = Save-Commit -Hari $hari -Detik 0 -Files @('data/forest.jsonl', 'assets/stats.svg', 'README.md') -Pesan ('Reboisasi {0} · {1} (hari ke-{2})' -f $hari, $sp.Nama, $nomor)
     if (-not $ok) { throw "Commit pohon $hari gagal; perubahan belum berhasil dicatat di Git." }
+
+    # Tahap pertumbuhan: satu baris + satu commit per tahap.
+    for ($t = 2; $t -le $PerDay; $t++) {
+      Add-TahapPertumbuhan -Hari $hari -NomorHari $nomor -Tahap $t -Dari $PerDay -Tinggi $tinggi
+      $ok = Save-Commit -Hari $hari -Detik ($t - 1) -Files @('data/pertumbuhan.jsonl') -Pesan ('Reboisasi {0} · pertumbuhan {1}/{2}' -f $hari, $t, $PerDay)
+      if (-not $ok) { throw "Commit tahap $t untuk $hari gagal." }
+    }
+    $tahapAda[$hari] = $PerDay - 1
   }
 }
 
-if ($ditanam -eq 0) {
+if ($ditanam -eq 0 -and $ditambal -eq 0) {
   Write-Host 'Hutan tidak berubah.' -ForegroundColor DarkGray
   return
 }
 
-if ($ditanam -gt 0) {
-  Write-Host ("`n{0} pohon ditanam · total {1} pohon · satu commit per pohon." -f $ditanam, $nomor) -ForegroundColor Cyan
-}
+$ringkas = @()
+if ($ditanam -gt 0) { $ringkas += ('{0} pohon ditanam' -f $ditanam) }
+if ($ditambal -gt 0) { $ringkas += ('{0} hari dilengkapi' -f $ditambal) }
+Write-Host ("`n{0} · total {1} pohon · {2} commit per hari." -f ($ringkas -join ' · '), $nomor, $PerDay) -ForegroundColor Cyan
 
 if ($Push) {
   $remotes = @(& git remote)
