@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **6 pohon.** Terakhir menanam **Matoa** — *Pometia pinnata*.
+> **7 pohon.** Terakhir menanam **Sawo Kecik** — *Manilkara kauki*.
 <!-- HUTAN:END -->
 
 ## Apa ini
