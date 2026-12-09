@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **7 pohon.** Terakhir menanam **Sawo Kecik** — *Manilkara kauki*.
+> **8 pohon.** Terakhir menanam **Ulin** — *Eusideroxylon zwageri*.
 <!-- HUTAN:END -->
 
 ## Apa ini
