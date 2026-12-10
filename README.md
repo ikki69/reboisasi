@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **8 pohon.** Terakhir menanam **Ulin** — *Eusideroxylon zwageri*.
+> **9 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
 <!-- HUTAN:END -->
 
 ## Apa ini
