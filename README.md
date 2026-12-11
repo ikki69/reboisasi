@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **9 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
+> **10 pohon.** Terakhir menanam **Damar** — *Agathis dammara*.
 <!-- HUTAN:END -->
 
 ## Apa ini
