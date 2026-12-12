@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **10 pohon.** Terakhir menanam **Damar** — *Agathis dammara*.
+> **11 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
 <!-- HUTAN:END -->
 
 ## Apa ini
