@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **11 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
+> **12 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
 <!-- HUTAN:END -->
 
 ## Apa ini
