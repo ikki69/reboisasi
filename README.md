@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **13 pohon.** Terakhir menanam **Sawo Kecik** — *Manilkara kauki*.
+> **14 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
 <!-- HUTAN:END -->
 
 ## Apa ini
