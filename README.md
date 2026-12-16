@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **14 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
+> **15 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
 <!-- HUTAN:END -->
 
 ## Apa ini
