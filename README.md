@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **15 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
+> **16 pohon.** Terakhir menanam **Kepuh** — *Sterculia foetida*.
 <!-- HUTAN:END -->
 
 ## Apa ini
