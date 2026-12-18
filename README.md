@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **16 pohon.** Terakhir menanam **Kepuh** — *Sterculia foetida*.
+> **17 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
 <!-- HUTAN:END -->
 
 ## Apa ini
