@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **17 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
+> **18 pohon.** Terakhir menanam **Cendana** — *Santalum album*.
 <!-- HUTAN:END -->
 
 ## Apa ini
