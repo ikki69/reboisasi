@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **18 pohon.** Terakhir menanam **Cendana** — *Santalum album*.
+> **19 pohon.** Terakhir menanam **Matoa** — *Pometia pinnata*.
 <!-- HUTAN:END -->
 
 ## Apa ini
