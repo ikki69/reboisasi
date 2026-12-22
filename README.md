@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **20 pohon.** Terakhir menanam **Damar** — *Agathis dammara*.
+> **21 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
 <!-- HUTAN:END -->
 
 ## Apa ini
