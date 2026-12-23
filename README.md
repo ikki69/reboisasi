@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **21 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
+> **22 pohon.** Terakhir menanam **Sawo Kecik** — *Manilkara kauki*.
 <!-- HUTAN:END -->
 
 ## Apa ini
