@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **24 pohon.** Terakhir menanam **Merbau** — *Intsia bijuga*.
+> **25 pohon.** Terakhir menanam **Kepuh** — *Sterculia foetida*.
 <!-- HUTAN:END -->
 
 ## Apa ini
