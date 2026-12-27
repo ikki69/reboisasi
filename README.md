@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **25 pohon.** Terakhir menanam **Kepuh** — *Sterculia foetida*.
+> **26 pohon.** Terakhir menanam **Pulai** — *Alstonia scholaris*.
 <!-- HUTAN:END -->
 
 ## Apa ini
