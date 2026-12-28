@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **26 pohon.** Terakhir menanam **Pulai** — *Alstonia scholaris*.
+> **27 pohon.** Terakhir menanam **Kayu Putih** — *Melaleuca leucadendra*.
 <!-- HUTAN:END -->
 
 ## Apa ini
