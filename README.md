@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **28 pohon.** Terakhir menanam **Cendana** — *Santalum album*.
+> **29 pohon.** Terakhir menanam **Beringin** — *Ficus benjamina*.
 <!-- HUTAN:END -->
 
 ## Apa ini
