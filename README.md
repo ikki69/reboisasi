@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **29 pohon.** Terakhir menanam **Beringin** — *Ficus benjamina*.
+> **30 pohon.** Terakhir menanam **Eboni** — *Diospyros celebica*.
 <!-- HUTAN:END -->
 
 ## Apa ini
