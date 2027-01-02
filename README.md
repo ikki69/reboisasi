@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **31 pohon.** Terakhir menanam **Damar** — *Agathis dammara*.
+> **32 pohon.** Terakhir menanam **Matoa** — *Pometia pinnata*.
 <!-- HUTAN:END -->
 
 ## Apa ini
