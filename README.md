@@ -13,7 +13,7 @@
 ---
 
 <!-- HUTAN:START -->
-> **32 pohon.** Terakhir menanam **Matoa** — *Pometia pinnata*.
+> **33 pohon.** Terakhir menanam **Ulin** — *Eusideroxylon zwageri*.
 <!-- HUTAN:END -->
 
 ## Apa ini
